@@ -310,6 +310,12 @@ export function PropostaForm() {
   const precisaNumeroProposta = !TIPOS_SEM_NUMERO_PROPOSTA.includes(form.tipo_proposta_codigo);
   const tipoSelecionado = tipos.find((tipo) => tipo.codigo === form.tipo_proposta_codigo);
   const propostaConsignada = isTipoPropostaConsignado(tipoSelecionado);
+  const cpfCompleto = form.cpf_cliente.replace(/\D/g, "").length === 11;
+  const margemConsignavelObrigatoria =
+    propostaConsignada &&
+    cpfCompleto &&
+    !buscandoCpf &&
+    (!clienteEncontrado || clienteMargem === null);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -612,8 +618,6 @@ export function PropostaForm() {
     return acc;
   }, {});
 
-  const cpfCompleto = form.cpf_cliente.replace(/\D/g, "").length === 11;
-
   if (loadingUser) {
     return <p className="text-sm text-gray-500">Carregando usuário...</p>;
   }
@@ -751,13 +755,13 @@ export function PropostaForm() {
           <div className="rounded-lg border border-blue-200 bg-blue-50/50 p-4">
             <label className="block text-sm font-medium mb-1">
               Margem consignável disponível do cliente (R$)
-              {!propostaConsignada && " (opcional)"}
+              {margemConsignavelObrigatoria ? " (obrigatória)" : " (opcional)"}
             </label>
             <input
               type="number"
               step="0.01"
               inputMode="decimal"
-              required={propostaConsignada}
+              required={margemConsignavelObrigatoria}
               value={form.margem_inicial_cliente}
               onChange={(e) => setForm({ ...form, margem_inicial_cliente: e.target.value })}
               className="w-full border border-blue-300 rounded-lg px-3 py-2 text-sm bg-white"
