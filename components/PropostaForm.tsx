@@ -168,6 +168,7 @@ export function PropostaForm() {
       const campos = resultado.campos as {
         numero_proposta?: string;
         data_proposta?: string;
+        tipo_proposta_codigo?: string;
         nome_cliente?: string;
         cpf_cliente?: string;
         telefone_cliente?: string;
@@ -188,6 +189,9 @@ export function PropostaForm() {
         ...anterior,
         ...(campos.numero_proposta ? { numero_proposta: campos.numero_proposta } : {}),
         ...(campos.data_proposta ? { data_proposta: campos.data_proposta } : {}),
+        ...(campos.tipo_proposta_codigo
+          ? { tipo_proposta_codigo: campos.tipo_proposta_codigo }
+          : {}),
         ...(campos.nome_cliente ? { nome_cliente: campos.nome_cliente } : {}),
         ...(campos.cpf_cliente ? { cpf_cliente: maskCPF(campos.cpf_cliente) } : {}),
         ...(campos.telefone_cliente

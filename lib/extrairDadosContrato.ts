@@ -1,6 +1,7 @@
 export interface DadosContratoExtraidos {
   numero_proposta?: string;
   data_proposta?: string;
+  tipo_proposta_codigo?: string;
   nome_cliente?: string;
   cpf_cliente?: string;
   telefone_cliente?: string;
@@ -31,22 +32,50 @@ function dataIso(data: string | undefined): string | undefined {
   return partes ? `${partes[3]}-${partes[2]}-${partes[1]}` : undefined;
 }
 
+function capturarRotuloEmLinha(
+  linhas: string[],
+  rotulo: RegExp,
+  valor: RegExp
+): string | undefined {
+  for (let indice = 0; indice < linhas.length; indice += 1) {
+    const linha = linhas[indice];
+    const correspondencia = linha.match(rotulo);
+    if (!correspondencia) continue;
+
+    const inline = linha.slice(correspondencia[0].length).trim();
+    const valorInline = inline.match(valor)?.[1];
+    if (valorInline) return valorInline;
+
+    const proximaLinha = linhas[indice + 1]?.trim();
+    const valorProximaLinha = proximaLinha?.match(valor)?.[1];
+    if (valorProximaLinha) return valorProximaLinha;
+  }
+  return undefined;
+}
+
 export function extrairDadosContrato(texto: string): DadosContratoExtraidos {
-  const conteudo = texto.replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
-  const cpf = capturar(
-    conteudo,
-    ["CPF do cliente", "CPF do titular", "CPF/CNPJ", "CPF"],
-    String.raw`(?:\D{0,12})(\d{3}\D?\d{3}\D?\d{3}\D?\d{2})`
+  const linhas = texto
+    .replace(/\u00a0/g, " ")
+    .split(/\r?\n/)
+    .map((linha) => linha.trim())
+    .filter(Boolean);
+  const conteudo = linhas.join(" ");
+
+  const cpf = capturarRotuloEmLinha(
+    linhas,
+    /^CPF(?:\s*:\s*|\s*$)/i,
+    /^(\d{3}\D?\d{3}\D?\d{3}\D?\d{2})\b/
   )?.replace(/\D/g, "");
 
-  const nomeMatch = conteudo.match(
-    /(?:nome(?: completo)?(?: do cliente| do titular| do proponente)?|cliente)\s*[:=-]\s*([A-ZÀ-Ý][A-ZÀ-Ý'’.-]*(?:\s+[A-ZÀ-Ý][A-ZÀ-Ý'’.-]*){1,5})/i
+  const nome = capturarRotuloEmLinha(
+    linhas,
+    /^Nome(?:\s*:\s*|\s*$)/i,
+    /^([\p{L}][\p{L}'’.-]*(?:\s+[\p{L}][\p{L}'’.-]*){1,5})$/u
   );
-  const nome = nomeMatch?.[1]
-    ?.replace(/\s+(?:CPF|CNPJ|DATA|ENDEREÇO|TELEFONE|NASCIMENTO)\b.*$/i, "")
-    .trim();
 
   const numeroProposta = conteudo.match(
+    /número\s+da\s+proposta\s*[:=#-]?\s*([A-Z0-9][A-Z0-9./-]{3,})/i
+  )?.[1] ?? conteudo.match(
     /(?:n[º°o.]?\s*(?:da\s*)?proposta|(?<!data da )proposta\s*(?:n[º°o.]?|número)?|n[º°o.]?\s*(?:do\s*)?contrato|contrato\s*(?:n[º°o.]?|número))\s*(?:[:=#-]\s*)?([A-Z0-9][A-Z0-9./-]{3,})/i
   )?.[1];
 
@@ -67,6 +96,7 @@ export function extrairDadosContrato(texto: string): DadosContratoExtraidos {
   const valorContratado = capturar(
     conteudo,
     [
+      "valor solicitado",
       "valor líquido recebido",
       "valor liberado",
       "valor financiado",
@@ -79,38 +109,43 @@ export function extrairDadosContrato(texto: string): DadosContratoExtraidos {
   );
   const valorParcela = capturar(
     conteudo,
-    ["valor da parcela", "parcela mensal", "prestação mensal", "valor mensal"],
+    ["valor parcela", "valor da parcela", "parcela mensal", "prestação mensal", "valor mensal"],
     String.raw`[:\s-]*(?:R\$\s*)?(${VALOR_MONETARIO})`
   );
   const taxa = capturar(
     conteudo,
-    ["taxa efetiva de juros", "taxa de juros", "taxa mensal", "juros ao mês"],
+    ["taxa mensal de juros (%)", "taxa mensal de juros", "taxa efetiva de juros", "taxa de juros", "taxa mensal", "juros ao mês"],
     String.raw`[:\s-]*(\d+(?:[,.]\d+)?)\s*%?`
   );
   const prazo = capturar(
     conteudo,
-    ["prazo do contrato", "prazo do financiamento", "prazo"],
+    ["prazo em meses", "prazo do contrato", "prazo do financiamento", "prazo"],
     String.raw`[:\s-]*(\d{1,3})\s*(?:meses|mês|x)?`
   );
-  const telefone = capturar(
-    conteudo,
-    ["telefone do cliente", "telefone celular", "telefone", "celular"],
-    String.raw`[:\s-]*(\(?\d{2}\)?\s*\d{4,5}[-.\s]?\d{4})`
+  const telefone = capturarRotuloEmLinha(
+    linhas,
+    /^(?:telefone do cliente|telefone celular|telefone|celular)\s*:?\s*/i,
+    /^(\(?\d{2}\)?\s*\d{4,5}[-.\s]?\d{4})/
   );
-  const agencia = capturar(
-    conteudo,
-    ["agência", "agencia"],
-    String.raw`[:\s-]*(\d{3,6}(?:-\d)?)`
+  const agencia = capturarRotuloEmLinha(
+    linhas,
+    /^ag[eê]ncia(?:\s*:\s*|\s*$)/i,
+    /^(\d{3,6}(?:-\d)?)\b/
   );
-  const conta = capturar(
-    conteudo,
-    ["número da conta", "conta corrente", "conta"],
-    String.raw`[:\s-]*(\d{4,12}(?:-[0-9Xx])?)`
+  const conta = capturarRotuloEmLinha(
+    linhas,
+    /^(?:número da conta|conta corrente|conta)\s*:?\s*/i,
+    /^(\d{4,12}(?:-[0-9Xx])?)\b/
   );
+  const linhaCredito = conteudo.match(/linha de cr[eé]dito\s*:?\s*([^:\n]+)/i)?.[1] ?? "";
+  const tipoPropostaCodigo = /13\s*[º°o]\s*sal[aá]rio/i.test(linhaCredito)
+    ? "DECIMO_TERCEIRO"
+    : undefined;
 
   return {
     ...(numeroProposta ? { numero_proposta: numeroProposta } : {}),
     ...(dataIso(data) ? { data_proposta: dataIso(data) } : {}),
+    ...(tipoPropostaCodigo ? { tipo_proposta_codigo: tipoPropostaCodigo } : {}),
     ...(nome ? { nome_cliente: nome } : {}),
     ...(cpf?.length === 11 ? { cpf_cliente: cpf } : {}),
     ...(telefone ? { telefone_cliente: telefone } : {}),

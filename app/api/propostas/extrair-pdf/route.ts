@@ -2,6 +2,8 @@ import { PDFParse } from "pdf-parse";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { extrairDadosContrato } from "@/lib/extrairDadosContrato";
 
 export const runtime = "nodejs";
@@ -9,6 +11,15 @@ export const maxDuration = 60;
 
 const TAMANHO_MAXIMO = 15 * 1024 * 1024;
 const MAXIMO_PAGINAS = 100;
+
+PDFParse.setWorker(
+  pathToFileURL(
+    resolve(
+      process.cwd(),
+      "node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs"
+    )
+  ).href
+);
 
 async function usuarioAutenticado() {
   const cookieStore = await cookies();
