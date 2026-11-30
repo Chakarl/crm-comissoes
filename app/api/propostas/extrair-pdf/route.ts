@@ -1,4 +1,4 @@
-import { PDFParse } from "pdf-parse";
+import { DOMMatrix, ImageData, Path2D } from "@napi-rs/canvas";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
@@ -12,14 +12,24 @@ export const maxDuration = 60;
 const TAMANHO_MAXIMO = 15 * 1024 * 1024;
 const MAXIMO_PAGINAS = 100;
 
-PDFParse.setWorker(
-  pathToFileURL(
-    resolve(
-      process.cwd(),
-      "node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs"
-    )
-  ).href
-);
+Object.assign(globalThis, {
+  DOMMatrix: globalThis.DOMMatrix ?? DOMMatrix,
+  ImageData: globalThis.ImageData ?? ImageData,
+  Path2D: globalThis.Path2D ?? Path2D,
+});
+
+async function carregarParserPdf() {
+  const { PDFParse } = await import("pdf-parse");
+  PDFParse.setWorker(
+    pathToFileURL(
+      resolve(
+        process.cwd(),
+        "node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs"
+      )
+    ).href
+  );
+  return PDFParse;
+}
 
 async function usuarioAutenticado() {
   const cookieStore = await cookies();
@@ -100,6 +110,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const PDFParse = await carregarParserPdf();
     const parser = new PDFParse({ data: bytes });
     try {
       const informacoes = await parser.getInfo();
