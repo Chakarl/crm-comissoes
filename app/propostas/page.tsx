@@ -21,6 +21,7 @@ interface Proposta {
   prazo: number | null
   comissao_total: number
   usuario_id: string
+  contrato_pdf_path?: string | null
 }
 
 interface TipoProposta {
@@ -94,14 +95,41 @@ export default function PropostasPage() {
 
     let queryComParcela = supabase
       .from('propostas')
-      .select('id, numero_proposta, tipo_proposta_codigo, data_proposta, nome_cliente, valor_contratado, valor_parcela, prazo, comissao_total, usuario_id')
+      .select('id, numero_proposta, tipo_proposta_codigo, data_proposta, nome_cliente, valor_contratado, valor_parcela, prazo, comissao_total, usuario_id, contrato_pdf_path')
       .order('data_proposta', { ascending: false })
 
     if (!usuario.is_master) {
       queryComParcela = queryComParcela.eq('usuario_id', usuario.id)
     } else if (promotorFiltro !== 'todos') {
       queryComParcela = queryComParcela.eq('usuario_id', promotorFiltro)
-    }    const resultado = await queryComParcela
+    }
+    let resultado = await queryComParcela
+
+    const colunaContratoAusente = resultado.error?.message.includes('contrato_pdf_path') &&
+      (resultado.error.code === '42703' || resultado.error.code === 'PGRST204')
+    if (colunaContratoAusente) {
+      let querySemContrato = supabase
+        .from('propostas')
+        .select('id, numero_proposta, tipo_proposta_codigo, data_proposta, nome_cliente, valor_contratado, valor_parcela, prazo, comissao_total, usuario_id')
+        .order('data_proposta', { ascending: false })
+
+      if (!usuario.is_master) {
+        querySemContrato = querySemContrato.eq('usuario_id', usuario.id)
+      } else if (promotorFiltro !== 'todos') {
+        querySemContrato = querySemContrato.eq('usuario_id', promotorFiltro)
+      }
+
+      resultado = await querySemContrato as typeof resultado
+      if (!resultado.error) {
+        setPropostas((resultado.data || []).map((proposta) => ({
+          ...proposta,
+          contrato_pdf_path: null,
+        })))
+        setErroCarregamento('As propostas foram carregadas, mas a migração de anexos PDF ainda não foi aplicada. Aplique a migração de contratos para habilitar os anexos.')
+        setLoading(false)
+        return
+      }
+    }
 
     if (!resultado.error) {
       setPropostas(resultado.data || [])
@@ -150,6 +178,7 @@ export default function PropostasPage() {
   //  EXCLUSÃO — remove só parcelas pendentes, mantém as pagas
   // ═══════════════════════════════════════════════════════════
   const handleDelete = async (id: string, numero: string) => {
+    const proposta = propostas.find((item) => item.id === id)
     // 1. Buscar parcelas vinculadas à proposta
     const { data: parcelas } = await supabase
       .from('parcelas_comissao')
@@ -187,11 +216,39 @@ export default function PropostasPage() {
         alert('Erro ao excluir: ' + error.message)
         return
       }
+      if (proposta?.contrato_pdf_path) {
+        const { error: erroContrato } = await supabase.storage
+          .from('contratos-propostas')
+          .remove([proposta.contrato_pdf_path])
+        if (erroContrato) {
+          alert('A proposta foi excluída, mas o contrato PDF não pôde ser removido: ' + erroContrato.message)
+        }
+      }
       setPropostas((prev) => prev.filter((p) => p.id !== id))
     } else {
       alert(
         `Parcelas pendentes removidas.\nA proposta foi mantida porque possui ${pagas.length} parcela(s) já paga(s).`
       )
+    }
+  }
+
+  const abrirContrato = async (caminho: string) => {
+    const novaAba = window.open('about:blank', '_blank')
+    if (novaAba) novaAba.opener = null
+
+    const { data, error } = await supabase.storage
+      .from('contratos-propostas')
+      .createSignedUrl(caminho, 300)
+    if (error) {
+      novaAba?.close()
+      alert('Não foi possível abrir o contrato PDF: ' + error.message)
+      return
+    }
+
+    if (novaAba) {
+      novaAba.location.href = data.signedUrl
+    } else {
+      window.location.assign(data.signedUrl)
     }
   }
 
@@ -404,6 +461,16 @@ export default function PropostasPage() {
                   )}
                 </div>
                 <div className="flex shrink-0 gap-1">
+                  {p.contrato_pdf_path && (
+                    <button
+                      onClick={() => abrirContrato(p.contrato_pdf_path!)}
+                      className="p-2 text-emerald-700 hover:bg-emerald-50 rounded-lg transition-colors"
+                      title="Abrir contrato PDF"
+                      aria-label="Abrir contrato PDF"
+                    >
+                      <FileText className="w-4 h-4" />
+                    </button>
+                  )}
                   <Link href={'/propostas/' + p.id + '/editar'} className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors" title="Editar">
                     <Pencil className="w-4 h-4" />
                   </Link>

@@ -1,12 +1,12 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { createClient } from "@/lib/supabase";
 import { useUsuario } from "@/hooks/useUsuario";
 import { calcularComissao } from "@/lib/calcularComissao";
 import { gerarParcelasConsorcio, gerarParcelaUnica } from "@/lib/gerarParcelas";
 import { useRouter } from "next/navigation";
-import { Loader2, CheckCircle, UserPlus } from "lucide-react";
+import { Loader2, CheckCircle, UserPlus, FileUp } from "lucide-react";
 import { formatarNomeProprio } from "@/lib/formatarNome";
 import { isTipoPropostaConsignado } from "@/lib/consignado";
 
@@ -95,11 +95,114 @@ export function PropostaForm() {
   const [loading, setLoading] = useState(false);
   const [resultado, setResultado] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  const [erroPdf, setErroPdf] = useState<string | null>(null);
+  const [leituraPdf, setLeituraPdf] = useState<string | null>(null);
+  const [contratoPdf, setContratoPdf] = useState<File | null>(null);
+  const [processandoPdf, setProcessandoPdf] = useState(false);
+  const contratoInputRef = useRef<HTMLInputElement>(null);
 
   const [buscandoCpf, setBuscandoCpf] = useState(false);
   const [clienteEncontrado, setClienteEncontrado] = useState(false);
   const [clienteId, setClienteId] = useState<string | null>(null);
   const [clienteMargem, setClienteMargem] = useState<number | null>(null);
+
+  async function handleContratoPdfChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const input = e.currentTarget;
+    const arquivo = input.files?.[0];
+    if (!arquivo) return;
+
+    setErroPdf(null);
+    setLeituraPdf(null);
+    setErro(null);
+    setResultado(null);
+    if (!arquivo.name.toLowerCase().endsWith(".pdf")) {
+      setContratoPdf(null);
+      setErroPdf("Selecione um arquivo com extensão PDF.");
+      input.value = "";
+      return;
+    }
+    if (arquivo.size === 0 || arquivo.size > 15 * 1024 * 1024) {
+      setContratoPdf(null);
+      setErroPdf("O PDF deve ter até 15 MB.");
+      input.value = "";
+      return;
+    }
+    setContratoPdf(null);
+    setProcessandoPdf(true);
+    try {
+      const assinatura = new TextDecoder().decode(
+        await arquivo.slice(0, 5).arrayBuffer()
+      );
+      if (assinatura !== "%PDF-") {
+        setContratoPdf(null);
+        setErroPdf("O arquivo selecionado não é um PDF válido.");
+        input.value = "";
+        return;
+      }
+
+      setContratoPdf(arquivo);
+      const dados = new FormData();
+      dados.append("arquivo", arquivo);
+      const resposta = await fetch("/api/propostas/extrair-pdf", {
+        method: "POST",
+        body: dados,
+      });
+      const resultado = await resposta.json();
+      if (!resposta.ok) {
+        throw new Error(resultado.error || "Não foi possível ler o contrato.");
+      }
+
+      const campos = resultado.campos as {
+        numero_proposta?: string;
+        data_proposta?: string;
+        nome_cliente?: string;
+        cpf_cliente?: string;
+        telefone_cliente?: string;
+        agencia_cliente?: string;
+        conta_cliente?: string;
+        valor_contratado?: string;
+        valor_parcela?: string;
+        taxa_juros?: string;
+        prazo?: string;
+      };
+      const paraMascaraBRL = (valor?: string) => {
+        if (!valor) return "";
+        const numero = Number(valor.replace(/\./g, "").replace(",", "."));
+        return Number.isFinite(numero) ? maskBRL(String(Math.round(numero * 100))) : "";
+      };
+
+      setForm((anterior) => ({
+        ...anterior,
+        ...(campos.numero_proposta ? { numero_proposta: campos.numero_proposta } : {}),
+        ...(campos.data_proposta ? { data_proposta: campos.data_proposta } : {}),
+        ...(campos.nome_cliente ? { nome_cliente: campos.nome_cliente } : {}),
+        ...(campos.cpf_cliente ? { cpf_cliente: maskCPF(campos.cpf_cliente) } : {}),
+        ...(campos.telefone_cliente
+          ? { telefone_cliente: maskTelefone(campos.telefone_cliente) }
+          : {}),
+        ...(campos.agencia_cliente
+          ? { agencia_cliente: campos.agencia_cliente.replace(/\D/g, "").slice(0, 6) }
+          : {}),
+        ...(campos.conta_cliente ? { conta_cliente: campos.conta_cliente } : {}),
+        ...(campos.valor_contratado
+          ? { valor_contratado: paraMascaraBRL(campos.valor_contratado) }
+          : {}),
+        ...(campos.valor_parcela
+          ? { valor_parcela: paraMascaraBRL(campos.valor_parcela) }
+          : {}),
+        ...(campos.taxa_juros ? { taxa_juros: campos.taxa_juros } : {}),
+        ...(campos.prazo ? { prazo: campos.prazo } : {}),
+      }));
+      setLeituraPdf("Dados identificados. Confira e complete os campos antes de salvar.");
+    } catch (error) {
+      input.value = "";
+      setErroPdf(
+        error instanceof Error ? error.message : "Não foi possível ler o contrato."
+      );
+    } finally {
+      setProcessandoPdf(false);
+    }
+  }
 
   const [form, setForm] = useState({
     numero_proposta: "",
@@ -202,6 +305,9 @@ export function PropostaForm() {
     setErro(null);
     setResultado(null);
 
+    let contratoPdfPath: string | null = null;
+    let contratoPdfEnviado = false;
+    let contratoPdfVinculado = false;
     try {
       // Validação do número de proposta
       if (precisaNumeroProposta && !form.numero_proposta.trim()) {
@@ -245,6 +351,22 @@ export function PropostaForm() {
 
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error("Usuário não autenticado. Faça login novamente.");
+
+      if (contratoPdf) {
+        contratoPdfPath = `${user.id}/${crypto.randomUUID()}.pdf`;
+        const { error: erroUpload } = await supabase.storage
+          .from("contratos-propostas")
+          .upload(contratoPdfPath, contratoPdf, {
+            contentType: "application/pdf",
+            upsert: false,
+          });
+        if (erroUpload) {
+          throw new Error(
+            `Não foi possível anexar o contrato PDF: ${erroUpload.message}. Verifique se a migração de contratos foi aplicada.`
+          );
+        }
+        contratoPdfEnviado = true;
+      }
 
       // ---------- CLIENTE ----------
       const cpfMascara = `${cpfLimpo.slice(0, 3)}.${cpfLimpo.slice(3, 6)}.${cpfLimpo.slice(6, 9)}-${cpfLimpo.slice(9)}`;
@@ -366,11 +488,13 @@ export function PropostaForm() {
           cliente_id: idCliente,
           user_id: user.id,
           usuario_id: usuario.id,
+          contrato_pdf_path: contratoPdfPath,
         })
         .select()
         .single();
 
       if (errProp) throw errProp;
+      contratoPdfVinculado = Boolean(contratoPdfPath);
 
       // ---------- PARCELAS ----------
       let parcelas;
@@ -405,7 +529,7 @@ export function PropostaForm() {
             `Não foi possível registrar as parcelas nem remover a proposta criada. Verifique a proposta ${proposta.numero_proposta || proposta.id}.`
           );
         }
-
+        contratoPdfVinculado = false;
         throw errParc;
       }
 
@@ -439,8 +563,28 @@ export function PropostaForm() {
       setClienteEncontrado(false);
       setClienteId(null);
       setClienteMargem(null);
+      setContratoPdf(null);
+      setErroPdf(null);
+      setLeituraPdf(null);
+      if (contratoInputRef.current) contratoInputRef.current.value = "";
     } catch (err: any) {
-      setErro(err.message || "Erro ao salvar");
+      let mensagem = err.message || "Erro ao salvar";
+      if (contratoPdfPath && contratoPdfEnviado && !contratoPdfVinculado) {
+        try {
+          const { error: erroRemoverPdf } = await supabase.storage
+            .from("contratos-propostas")
+            .remove([contratoPdfPath]);
+          if (erroRemoverPdf) {
+            mensagem += ` O contrato PDF temporário também não pôde ser removido: ${erroRemoverPdf.message}`;
+          }
+        } catch (erroRemoverPdf) {
+          const detalhe = erroRemoverPdf instanceof Error
+            ? erroRemoverPdf.message
+            : "falha inesperada";
+          mensagem += ` O contrato PDF temporário também não pôde ser removido: ${detalhe}`;
+        }
+      }
+      setErro(mensagem);
     } finally {
       setLoading(false);
     }
@@ -461,6 +605,40 @@ export function PropostaForm() {
   return (
     <div className="flex justify-center">
       <form onSubmit={handleSubmit} className="space-y-4 w-full max-w-2xl">
+        <div className="rounded-lg border border-slate-200 bg-white p-4">
+          <label className="mb-2 block text-sm font-medium">
+            Anexar contrato em PDF (opcional)
+          </label>
+          <input
+            ref={contratoInputRef}
+            type="file"
+            accept="application/pdf,.pdf"
+            onChange={handleContratoPdfChange}
+            disabled={loading || processandoPdf}
+            className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-4 file:py-2 file:font-medium file:text-blue-700 hover:file:bg-blue-100"
+          />
+          <p className="mt-2 text-xs text-slate-500">
+            PDF pesquisável de até 15 MB. Os dados reconhecidos serão preenchidos para sua conferência; o contrato ficará anexado à proposta.
+          </p>
+          {processandoPdf && (
+            <p className="mt-2 flex items-center gap-2 text-sm text-blue-700">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Lendo dados do contrato...
+            </p>
+          )}
+          {contratoPdf && !processandoPdf && (
+            <p className="mt-2 flex items-center gap-2 text-sm text-slate-700">
+              <FileUp className="h-4 w-4" />
+              {contratoPdf.name}
+            </p>
+          )}
+          {leituraPdf && (
+            <p className="mt-2 text-sm text-emerald-700">{leituraPdf}</p>
+          )}
+          {erroPdf && (
+            <p role="alert" className="mt-2 text-sm text-amber-700">{erroPdf}</p>
+          )}
+        </div>
 
         {/* Nº Proposta + Data */}
         <div className={`grid gap-4 ${precisaNumeroProposta ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1"}`}>
@@ -698,7 +876,7 @@ export function PropostaForm() {
         {/* Botão */}
         <button
           type="submit"
-          disabled={loading}
+          disabled={loading || processandoPdf}
           className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-lg transition disabled:opacity-50"
         >
           {loading ? "Salvando..." : "Salvar Proposta"}
