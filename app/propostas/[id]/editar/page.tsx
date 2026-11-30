@@ -102,7 +102,7 @@ export default function EditarPropostaPage() {
         tipo_proposta_codigo: form.tipo_proposta_codigo,
         nome_cliente: form.nome_cliente,
         valor_contratado: parseFloat(form.valor_contratado),
-        valor_parcela: valorParcela,
+        valor_parcela: propostaConsignada ? valorParcela : null,
         taxa_juros: form.taxa_juros ? parseFloat(form.taxa_juros) : null,
         prazo: form.prazo ? parseInt(form.prazo) : null,
       })
@@ -245,19 +245,21 @@ export default function EditarPropostaPage() {
             />
           </div>
 
-          <div className="rounded-lg border border-blue-200 bg-blue-50/50 p-4">
-            <label className="block text-sm font-medium mb-1">Valor da Parcela (R$)</label>
-            <input
-              required={propostaConsignada}
-              type="number"
-              min="0.01"
-              step="0.01"
-              value={form.valor_parcela}
-              onChange={(e) => setForm({ ...form, valor_parcela: e.target.value })}
-              className="w-full border rounded-lg px-3 py-2 text-sm bg-white"
-              placeholder="Obrigatório para consignado"
-            />
-          </div>
+          {propostaConsignada && (
+            <div className="rounded-lg border border-blue-200 bg-blue-50/50 p-4">
+              <label className="block text-sm font-medium mb-1">Valor da Parcela (R$)</label>
+              <input
+                required
+                type="number"
+                min="0.01"
+                step="0.01"
+                value={form.valor_parcela}
+                onChange={(e) => setForm({ ...form, valor_parcela: e.target.value })}
+                className="w-full border rounded-lg px-3 py-2 text-sm bg-white"
+                placeholder="Obrigatório para consignado"
+              />
+            </div>
+          )}
           <div>
             <label className="block text-sm font-medium mb-1">
               Taxa de Juros (% a.m)

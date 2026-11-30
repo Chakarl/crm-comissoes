@@ -427,7 +427,7 @@ export function PropostaForm() {
             telefone: form.telefone_cliente.replace(/\D/g, "") || null,
             agencia: form.agencia_cliente || null,
             conta: form.conta_cliente || null,
-            margem_disponivel: margemInicialCliente,
+            margem_disponivel: propostaConsignada ? margemInicialCliente : null,
             data_cadastro: form.data_proposta,
             usuario_id: usuario.id,
           })
@@ -751,7 +751,7 @@ export function PropostaForm() {
           )}
         </div>
 
-        {!clienteEncontrado || (propostaConsignada && clienteMargem === null) ? (
+        {propostaConsignada && (!clienteEncontrado || clienteMargem === null) ? (
           <div className="rounded-lg border border-blue-200 bg-blue-50/50 p-4">
             <label className="block text-sm font-medium mb-1">
               Margem consignável disponível do cliente (R$)
@@ -845,21 +845,23 @@ export function PropostaForm() {
           </div>
         )}
 
-        <div className="rounded-lg border border-blue-200 bg-blue-50/50 p-4">
-          <label className="block text-sm font-medium mb-1">Valor da Parcela (R$)</label>
-          <input
-            required={propostaConsignada}
-            type="text"
-            inputMode="numeric"
-            value={form.valor_parcela}
-            onChange={(e) => setForm({ ...form, valor_parcela: maskBRL(e.target.value) })}
-            className="w-full border rounded-lg px-3 py-2 text-sm bg-white"
-            placeholder="R$ 0,00"
-          />
-          <p className="mt-1 text-xs text-slate-600">
-            Obrigatório para consignado. Ao salvar, esse valor será descontado da margem disponível do cliente.
-          </p>
-        </div>
+        {propostaConsignada && (
+          <div className="rounded-lg border border-blue-200 bg-blue-50/50 p-4">
+            <label className="block text-sm font-medium mb-1">Valor da Parcela (R$)</label>
+            <input
+              required
+              type="text"
+              inputMode="numeric"
+              value={form.valor_parcela}
+              onChange={(e) => setForm({ ...form, valor_parcela: maskBRL(e.target.value) })}
+              className="w-full border rounded-lg px-3 py-2 text-sm bg-white"
+              placeholder="R$ 0,00"
+            />
+            <p className="mt-1 text-xs text-slate-600">
+              Obrigatório para consignado. Ao salvar, esse valor será descontado da margem disponível do cliente.
+            </p>
+          </div>
+        )}
         {/* Taxa de Juros */}
         {precisaTaxa && (
           <div>
