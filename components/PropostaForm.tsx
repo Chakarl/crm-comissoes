@@ -145,8 +145,21 @@ export function PropostaForm() {
       dados.append("arquivo", arquivo);
       const resposta = await fetch("/api/propostas/extrair-pdf", {
         method: "POST",
+        headers: { Accept: "application/json" },
         body: dados,
       });
+      const tipoConteudo = resposta.headers.get("content-type") || "";
+      if (!tipoConteudo.includes("application/json")) {
+        const caminhoResposta = new URL(resposta.url).pathname;
+        if (caminhoResposta === "/login") {
+          throw new Error("Sua sessão expirou. Entre novamente no CRM e tente ler o contrato.");
+        }
+        if (resposta.status === 404) {
+          throw new Error("O serviço de leitura de contratos ainda não está disponível nesta versão publicada. Aguarde a atualização do deploy e tente novamente.");
+        }
+        throw new Error(`O serviço de leitura retornou uma resposta inesperada (HTTP ${resposta.status}). O PDF continua anexado; você pode preencher os dados manualmente.`);
+      }
+
       const resultado = await resposta.json();
       if (!resposta.ok) {
         throw new Error(resultado.error || "Não foi possível ler o contrato.");
@@ -195,7 +208,6 @@ export function PropostaForm() {
       }));
       setLeituraPdf("Dados identificados. Confira e complete os campos antes de salvar.");
     } catch (error) {
-      input.value = "";
       setErroPdf(
         error instanceof Error ? error.message : "Não foi possível ler o contrato."
       );
