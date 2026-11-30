@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { extrairDadosContrato } from "@/lib/extrairDadosContrato";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 const TAMANHO_MAXIMO = 15 * 1024 * 1024;
 const MAXIMO_PAGINAS = 100;

@@ -7,6 +7,9 @@
     "build": "next build",
     "start": "next start"
   },
+  "engines": {
+    "node": "22.x"
+  },
   "dependencies": {
     "@e965/xlsx": "^0.20.3",
     "@supabase/ssr": "^0.12.4",
