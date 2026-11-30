@@ -176,6 +176,7 @@ export function PropostaForm() {
         conta_cliente?: string;
         valor_contratado?: string;
         valor_parcela?: string;
+        margem_inicial_cliente?: string;
         taxa_juros?: string;
         prazo?: string;
       };
@@ -206,6 +207,9 @@ export function PropostaForm() {
           : {}),
         ...(campos.valor_parcela
           ? { valor_parcela: paraMascaraBRL(campos.valor_parcela) }
+          : {}),
+        ...(campos.margem_inicial_cliente
+          ? { margem_inicial_cliente: paraMascaraBRL(campos.margem_inicial_cliente) }
           : {}),
         ...(campos.taxa_juros ? { taxa_juros: campos.taxa_juros } : {}),
         ...(campos.prazo ? { prazo: campos.prazo } : {}),

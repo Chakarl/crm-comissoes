@@ -9,6 +9,7 @@ export interface DadosContratoExtraidos {
   conta_cliente?: string;
   valor_contratado?: string;
   valor_parcela?: string;
+  margem_inicial_cliente?: string;
   taxa_juros?: string;
   prazo?: string;
 }
@@ -109,7 +110,31 @@ export function extrairDadosContrato(texto: string): DadosContratoExtraidos {
   );
   const valorParcela = capturar(
     conteudo,
-    ["valor parcela", "valor da parcela", "parcela mensal", "prestação mensal", "valor mensal"],
+    [
+      "valor da parcela mensal",
+      "valor da prestação mensal",
+      "valor da prestacao mensal",
+      "valor da parcela",
+      "valor parcela",
+      "prestação mensal",
+      "prestacao mensal",
+      "valor da prestação",
+      "valor da prestacao",
+      "parcela mensal",
+      "valor mensal",
+    ],
+    String.raw`[:\s-]*(?:R\$\s*)?(${VALOR_MONETARIO})`
+  );
+  const margemInicialCliente = capturar(
+    conteudo,
+    [
+      "margem consignável disponível",
+      "margem consignavel disponivel",
+      "margem disponível",
+      "margem disponivel",
+      "margem consignável",
+      "margem consignavel",
+    ],
     String.raw`[:\s-]*(?:R\$\s*)?(${VALOR_MONETARIO})`
   );
   const taxa = capturar(
@@ -137,10 +162,18 @@ export function extrairDadosContrato(texto: string): DadosContratoExtraidos {
     /^(?:número da conta|conta corrente|conta)\s*:?\s*/i,
     /^(\d{4,12}(?:-[0-9Xx])?)\b/
   );
-  const linhaCredito = conteudo.match(/linha de cr[eé]dito\s*:?\s*([^:\n]+)/i)?.[1] ?? "";
-  const tipoPropostaCodigo = /13\s*[º°o]\s*sal[aá]rio/i.test(linhaCredito)
+  const conteudoNormalizado = conteudo
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  const contratoInss = /\binss\b/i.test(conteudoNormalizado);
+  const tipoPropostaCodigo = /13\s*[º°o]?\s*salario/i.test(conteudo)
     ? "DECIMO_TERCEIRO"
-    : undefined;
+    : contratoInss && /\b(renovacao|renovado|renovar|refinanciamento)\b/i.test(conteudoNormalizado)
+      ? "INSS_RENOV"
+      : contratoInss && /\bnovo\b|\bnova\b|\bcredito\s+novo\b|\bemprestimo\s+novo\b/i.test(conteudoNormalizado)
+        ? "INSS_NOVO"
+      : undefined;
 
   return {
     ...(numeroProposta ? { numero_proposta: numeroProposta } : {}),
@@ -153,6 +186,7 @@ export function extrairDadosContrato(texto: string): DadosContratoExtraidos {
     ...(conta ? { conta_cliente: conta } : {}),
     ...(valorContratado ? { valor_contratado: valorContratado } : {}),
     ...(valorParcela ? { valor_parcela: valorParcela } : {}),
+    ...(margemInicialCliente ? { margem_inicial_cliente: margemInicialCliente } : {}),
     ...(taxa ? { taxa_juros: taxa.replace(",", ".") } : {}),
     ...(prazo ? { prazo } : {}),
   };

@@ -19,6 +19,8 @@ export function isTipoPropostaConsignado(tipo: {
     (identificacaoProduto.includes('decimo') && identificacaoProduto.includes('terceiro'))
   if (produtoDecimoTerceiro) return false
 
+  if (codigo === 'inss_novo' || codigo === 'inss_renov') return true
+
   const produtoTrabalhador = codigo.includes('trabalhador') || nome.includes('trabalhador') || categoria.includes('trabalhador')
   return produtoTrabalhador || codigo.includes('consignado') || nome.includes('consignado') || categoria.includes('consignado')
 }
