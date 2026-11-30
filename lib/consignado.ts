@@ -13,6 +13,12 @@ export function isTipoPropostaConsignado(tipo: {
   const codigo = normalizar(tipo?.codigo)
   const nome = normalizar(tipo?.nome)
   const categoria = normalizar(tipo?.categoria)
+  const identificacaoProduto = `${codigo} ${nome}`
+  const produtoDecimoTerceiro =
+    (identificacaoProduto.includes('13') && identificacaoProduto.includes('salario')) ||
+    (identificacaoProduto.includes('decimo') && identificacaoProduto.includes('terceiro'))
+  if (produtoDecimoTerceiro) return false
+
   const produtoTrabalhador = codigo.includes('trabalhador') || nome.includes('trabalhador') || categoria.includes('trabalhador')
   return produtoTrabalhador || codigo.includes('consignado') || nome.includes('consignado') || categoria.includes('consignado')
 }
