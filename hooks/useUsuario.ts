@@ -19,10 +19,7 @@ export function useUsuario() {
         data: { user },
       } = await supabase.auth.getUser()
 
-      console.log('AUTH USER:', user)
-
       if (!user) {
-        console.log('SEM AUTH USER')
         setLoading(false)
         return
       }
@@ -34,10 +31,8 @@ export function useUsuario() {
         .eq('auth_id', user.id)
         .maybeSingle()
 
-      console.log('BUSCA POR auth_id:', data, error)
-
       // Se não achou por auth_id, tenta por email
-      if (!data && user.email) {
+      if (!data && !error && user.email) {
         const result = await supabase
           .from('usuarios')
           .select('id, is_master')
@@ -46,7 +41,6 @@ export function useUsuario() {
 
         data = result.data
         error = result.error
-        console.log('BUSCA POR email:', data, error)
 
         // Se achou por email, atualiza o auth_id pra próxima vez
         if (data) {
@@ -54,15 +48,11 @@ export function useUsuario() {
             .from('usuarios')
             .update({ auth_id: user.id })
             .eq('id', data.id)
-
-          console.log('auth_id atualizado para o usuario', data.id)
         }
       }
 
       if (data) {
         setUsuario(data)
-      } else {
-        console.log('USUARIO NAO ENCONTRADO NA TABELA')
       }
 
       setLoading(false)

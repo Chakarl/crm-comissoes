@@ -118,7 +118,9 @@ export default function DashboardPage() {
 
       if (usuario.is_master) {
         const { data: usuarios } = await supabase
-          .rpc('listar_todos_usuarios')
+          .from('usuarios')
+          .select('id, nome, is_master')
+          .order('nome')
 
         if (usuarios) {
           todosUsuariosLocal = usuarios

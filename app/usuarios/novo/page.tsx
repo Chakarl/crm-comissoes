@@ -119,7 +119,11 @@ export default function CadastrarUsuarioPage() {
       query = query.eq('criado_por', meuId!)
     }
 
-    const { data } = await query
+    const { data, error } = await query
+    if (error) {
+      mostrarNotificacao('erro', 'Não foi possível carregar os usuários.')
+      return
+    }
     if (data) setUsuarios(data)
   }
 
@@ -185,18 +189,30 @@ export default function CadastrarUsuarioPage() {
   }
 
   async function handleDesativar(id: string) {
-    await supabase.from('usuarios').update({ ativo: false }).eq('id', id)
+    const { error } = await supabase.from('usuarios').update({ ativo: false }).eq('id', id)
+    if (error) {
+      mostrarNotificacao('erro', 'Não foi possível desativar o usuário.')
+      return
+    }
     carregarUsuarios()
   }
 
   async function handleAtivar(id: string) {
-    await supabase.from('usuarios').update({ ativo: true }).eq('id', id)
+    const { error } = await supabase.from('usuarios').update({ ativo: true }).eq('id', id)
+    if (error) {
+      mostrarNotificacao('erro', 'Não foi possível ativar o usuário.')
+      return
+    }
     carregarUsuarios()
   }
 
   async function handleExcluir(id: string) {
     if (!confirm('Tem certeza que deseja excluir este usuário?')) return
-    await supabase.from('usuarios').delete().eq('id', id)
+    const { error } = await supabase.from('usuarios').delete().eq('id', id)
+    if (error) {
+      mostrarNotificacao('erro', 'Não foi possível excluir o usuário.')
+      return
+    }
     carregarUsuarios()
   }
 
