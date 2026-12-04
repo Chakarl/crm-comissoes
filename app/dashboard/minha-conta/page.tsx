@@ -54,10 +54,8 @@ export default function MinhaContaPage() {
     const {
       data: { user },
     } = await supabase.auth.getUser()
-    console.log('🔵 AUTH USER:', user)
 
     if (!user) {
-      console.log('🔴 Nenhum usuário logado')
       return
     }
 
@@ -67,8 +65,9 @@ export default function MinhaContaPage() {
       .eq('id', user.id)
       .single()
 
-    console.log('🟢 DADOS TABELA:', data)
-    console.log('🔴 ERRO TABELA:', error)
+    if (error) {
+      console.error('Erro ao carregar perfil')
+    }
 
     if (data) {
       setUsuario(data)

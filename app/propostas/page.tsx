@@ -70,7 +70,10 @@ export default function PropostasPage() {
   }, [search, mesFiltro, dataInicio, dataFim, tipoFiltro])
 
   const carregarPromotores = async () => {
-    const { data: usuarios } = await supabase.rpc('listar_todos_usuarios')
+    const { data: usuarios } = await supabase
+      .from('usuarios')
+      .select('id, nome, is_master')
+      .order('nome')
     if (usuarios) {
       const promotores = usuarios
         .filter((u: any) => !u.is_master)
