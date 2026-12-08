@@ -60,17 +60,28 @@ export async function calcularComissao(input: CalcInput): Promise<CalcResult> {
     throw new Error("Taxa e prazo são obrigatórios para este tipo de produto.");
   }
 
-  const faixa = faixas.find((f: any) => {
-    const taxaOk =
-      (f.taxa_min === null || taxa_juros >= f.taxa_min) &&
-      (f.taxa_max === null || taxa_juros <= f.taxa_max);
-    const prazoOk =
-      (f.prazo_min === null || prazo >= f.prazo_min) &&
-      (f.prazo_max === null || prazo <= f.prazo_max);
-    const tiqueteOk =
-      f.tiquete_min === null || valor_contratado >= f.tiquete_min;
-    return taxaOk && prazoOk && tiqueteOk;
-  });
+  const faixa = faixas
+    .filter((f: any) => {
+      const taxaOk =
+        (f.taxa_min === null || taxa_juros >= f.taxa_min) &&
+        (f.taxa_max === null || taxa_juros <= f.taxa_max);
+      const prazoOk =
+        (f.prazo_min === null || prazo >= f.prazo_min) &&
+        (f.prazo_max === null || prazo <= f.prazo_max);
+      const tiqueteOk =
+        f.tiquete_min === null || valor_contratado >= f.tiquete_min;
+      return taxaOk && prazoOk && tiqueteOk;
+    })
+    .sort((a: any, b: any) => {
+      const limiteTiquete = (b.tiquete_min ?? 0) - (a.tiquete_min ?? 0);
+      if (limiteTiquete !== 0) return limiteTiquete;
+
+      const abrangenciaPrazo = (faixa: any) =>
+        faixa.prazo_min === null || faixa.prazo_max === null
+          ? Number.POSITIVE_INFINITY
+          : faixa.prazo_max - faixa.prazo_min;
+      return abrangenciaPrazo(a) - abrangenciaPrazo(b);
+    })[0];
 
   if (!faixa) {
     throw new Error(
