@@ -345,6 +345,13 @@ export default function DashboardPage() {
       color: 'bg-indigo-500',
       subtitle: 'Valor total de consórcios contratados',
     },
+    {
+      title: 'Total de Contratos no Ano',
+      value: `R$ ${fmt(emprestimosAno + consorciosAno)}`,
+      icon: TrendingUp,
+      color: 'bg-blue-600',
+      subtitle: 'Empréstimos + consórcios',
+    },
   ]
 
   return (
@@ -357,18 +364,12 @@ export default function DashboardPage() {
 
         {/* Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-6 gap-4 sm:gap-5 mb-6 sm:mb-8">
-          {cards.map((card, index) => {
+          {cards.map((card) => {
             const Icon = card.icon
-            const columnSpan =
-              index === 4
-                ? 'sm:col-span-2 xl:col-span-3'
-                : index === 3
-                  ? 'xl:col-span-3'
-                  : 'xl:col-span-2'
             return (
               <div
                 key={card.title}
-                className={`group relative flex min-h-48 flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md sm:p-6 ${columnSpan}`}
+                className="group relative flex min-h-48 flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md sm:p-6 xl:col-span-2"
               >
                 <div className="flex items-start justify-between">
                   <div className={`${card.color} rounded-xl p-3 shadow-sm`}>
