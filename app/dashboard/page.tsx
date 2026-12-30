@@ -85,6 +85,7 @@ export default function DashboardPage() {
   const [propostasMes, setPropostasMes] = useState(0)
   const [aReceberProxMes, setAReceberProxMes] = useState(0)
   const [comissaoAno, setComissaoAno] = useState(0)
+  const [contratosAno, setContratosAno] = useState(0)
   const [ultimasPropostas, setUltimasPropostas] = useState<any[]>([])
   const [timeline, setTimeline] = useState<ParcelaAgrupada[]>([])
   const [mesSelecionado, setMesSelecionado] = useState<string | null>(null)
@@ -161,6 +162,9 @@ export default function DashboardPage() {
           return (p.data_proposta as string)?.startsWith(String(anoAtual))
         })
         setComissaoAno(doAno.reduce((acc, p) => acc + (p.comissao_total || 0), 0))
+        setContratosAno(
+          doAno.reduce((acc, p) => acc + (Number(p.valor_contratado) || 0), 0)
+        )
 
         // ── Ranking Promotores (master, visão todos) ──
         if (usuario.is_master && promotorFiltro === 'todos') {
@@ -314,6 +318,13 @@ export default function DashboardPage() {
       color: 'bg-emerald-500',
       subtitle: null,
     },
+    {
+      title: 'Contratos no Ano',
+      value: `R$ ${fmt(contratosAno)}`,
+      icon: FileText,
+      color: 'bg-amber-500',
+      subtitle: 'Valor total contratado no ano',
+    },
   ]
 
   return (
@@ -325,7 +336,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 mb-6 sm:mb-8">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 mb-6 sm:mb-8">
           {cards.map((card) => {
             const Icon = card.icon
             return (
