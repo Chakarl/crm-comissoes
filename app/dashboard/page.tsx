@@ -356,21 +356,34 @@ export default function DashboardPage() {
         </div>
 
         {/* Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 sm:gap-6 mb-6 sm:mb-8">
-          {cards.map((card) => {
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-6 gap-4 sm:gap-5 mb-6 sm:mb-8">
+          {cards.map((card, index) => {
             const Icon = card.icon
+            const columnSpan =
+              index === 4
+                ? 'sm:col-span-2 xl:col-span-3'
+                : index === 3
+                  ? 'xl:col-span-3'
+                  : 'xl:col-span-2'
             return (
-              <div key={card.title} className="bg-white rounded-xl p-5 sm:p-6 border border-slate-200">
-                <div className="flex items-start justify-between mb-3 sm:mb-4">
-                  <div className={`${card.color} p-2.5 sm:p-3 rounded-lg`}>
-                    <Icon className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
+              <div
+                key={card.title}
+                className={`group relative flex min-h-48 flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md sm:p-6 ${columnSpan}`}
+              >
+                <div className="flex items-start justify-between">
+                  <div className={`${card.color} rounded-xl p-3 shadow-sm`}>
+                    <Icon className="h-5 w-5 text-white" />
                   </div>
                 </div>
-                <div className="text-2xl sm:text-3xl font-bold text-slate-900 mb-1">{card.value}</div>
-                <div className="text-slate-600 text-xs sm:text-sm font-medium">{card.title}</div>
-                {card.subtitle && (
-                  <div className="text-slate-400 text-[10px] sm:text-xs mt-1">{card.subtitle}</div>
-                )}
+                <div className="mt-auto pt-5">
+                  <div className="mb-1 whitespace-nowrap text-[clamp(1.25rem,2vw,1.875rem)] font-bold leading-tight tracking-tight text-slate-900">
+                    {card.value}
+                  </div>
+                  <div className="text-sm font-semibold text-slate-700">{card.title}</div>
+                  {card.subtitle && (
+                    <div className="mt-1 text-xs leading-relaxed text-slate-500">{card.subtitle}</div>
+                  )}
+                </div>
               </div>
             )
           })}
